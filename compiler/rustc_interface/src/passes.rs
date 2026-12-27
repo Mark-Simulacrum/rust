@@ -290,6 +290,10 @@ fn configure_and_expand(
         }
         if is_proc_macro_crate {
             sess.dcx().emit_err(diagnostics::MixedProcMacroCrate);
+
+            if sess.target.is_like_wasm && !sess.opts.unstable_opts.wasm_proc_macros {
+                sess.dcx().emit_err(diagnostics::UnstableWasmProcMacro);
+            }
         }
     }
 
@@ -306,7 +310,10 @@ fn configure_and_expand(
         sess.dcx().emit_err(diagnostics::CannotSanitizeProcMacro);
     }
 
-    if is_proc_macro_crate && !sess.panic_strategy().unwinds() {
+    // Normally building a proc macro with -Cpanic=abort will abort the compiler. With wasm,
+    // however, the macro is running in a VM so panics don't abort the compiler, and the target
+    // itself does not currently support unwinding.
+    if is_proc_macro_crate && !sess.panic_strategy().unwinds() && !sess.target.is_like_wasm {
         sess.dcx().emit_warn(diagnostics::ProcMacroCratePanicAbort);
     }
 
